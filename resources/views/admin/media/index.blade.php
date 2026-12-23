@@ -50,7 +50,7 @@
                 </label>
                 <span class="text-sm text-muted" x-text="count + ' selected'"></span>
                 <select x-ref="action" name="action" class="admin-select w-48">
-                    <option value="feature">Feature</option>
+                    <option value="feature">Feature + set homepage hero</option>
                     <option value="unfeature">Unfeature</option>
                     <option value="activate">Publish</option>
                     <option value="deactivate">Hide</option>

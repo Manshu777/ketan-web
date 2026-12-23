@@ -305,6 +305,39 @@ class SiteTest extends TestCase
         $this->assertNotSoftDeleted('media', ['id' => $keep->id]);
     }
 
+    public function test_featuring_a_photograph_also_sets_it_as_the_homepage_hero(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $existingSlide = HeroSlide::query()->create([
+            'image_path' => 'variants/hero/old/1920.webp',
+            'mobile_image_path' => 'variants/hero/old/mobile.webp',
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+        $photo = Media::factory()->create([
+            'title' => 'Selected homepage photograph',
+            'alt_text' => 'Selected photograph alt text',
+            'variants' => [
+                '800' => 'variants/library/selected/800.webp',
+                '1920' => 'variants/library/selected/1920.webp',
+            ],
+            'is_featured' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.media.index'))
+            ->post(route('admin.media.bulk'), [
+                'ids' => [$photo->id],
+                'action' => 'feature',
+            ])
+            ->assertRedirect(route('admin.media.index'));
+
+        $this->assertTrue($photo->refresh()->is_featured);
+        $this->assertSame('variants/library/selected/1920.webp', $existingSlide->refresh()->image_path);
+        $this->assertSame('variants/library/selected/1920.webp', $existingSlide->mobile_image_path);
+        $this->assertSame('Selected photograph alt text', $existingSlide->alt_text);
+    }
+
     public function test_bulk_delete_requires_a_selection(): void
     {
         $admin = User::factory()->admin()->create();

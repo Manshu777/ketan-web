@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\HeroSlide;
 use App\Models\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -205,7 +206,7 @@ class MediaService
     {
         $items = Media::query()->whereIn('id', $ids)->get();
 
-        DB::transaction(function () use ($items, $action, $categoryIds) {
+        DB::transaction(function () use ($items, $ids, $action, $categoryIds) {
             foreach ($items as $media) {
                 match ($action) {
                     'feature' => $media->update(['is_featured' => true]),
@@ -218,11 +219,49 @@ class MediaService
                     default => null,
                 };
             }
+
+            if ($action === 'feature') {
+                $heroMedia = $items->firstWhere('id', (int) $ids[0]);
+
+                if ($heroMedia instanceof Media) {
+                    $this->setHomepageHero($heroMedia);
+                }
+            }
         });
 
         $this->activity->log('media.bulk', null, ['action' => $action, 'ids' => $ids]);
 
         return $items->count();
+    }
+
+    private function setHomepageHero(Media $media): void
+    {
+        $imagePath = $this->images->largestPath(['variants' => $media->variants ?? []]);
+
+        if (! $imagePath) {
+            return;
+        }
+
+        $slide = HeroSlide::query()
+            ->orderByDesc('is_active')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->first();
+
+        $slide ??= new HeroSlide([
+            'primary_label' => 'Explore Portfolio',
+            'primary_url' => '/photos',
+            'secondary_label' => 'Book a Shoot',
+            'secondary_url' => '/contact',
+            'sort_order' => 0,
+        ]);
+
+        $slide->fill([
+            'image_path' => $imagePath,
+            'mobile_image_path' => $imagePath,
+            'alt_text' => $media->alt_text ?: $media->title,
+            'is_active' => true,
+        ])->save();
     }
 
     public function processImage(Media $media, UploadedFile|string $source): void
